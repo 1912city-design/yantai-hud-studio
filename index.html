@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>砚台 HUD 工坊 · 作品美化 Agent 交互原型</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Procedural SVG Materiality Filters (Rice Paper Fiber & 35mm Film Grain) -->
+  <svg width="0" height="0" style="position:absolute; pointer-events:none;" aria-hidden="true">
+    <defs>
+      <filter id="paperGrainFilter" x="0%" y="0%" width="100%" height="100%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.82" numOctaves="3" stitchTiles="stitch" result="noise"/>
+        <feColorMatrix type="matrix" values="
+          0 0 0 0 0.36
+          0 0 0 0 0.28
+          0 0 0 0 0.16
+          0 0 0 0.16 0" in="noise" result="tintedNoise"/>
+      </filter>
+      <filter id="filmGrainFilter" x="0%" y="0%" width="100%" height="100%">
+        <feTurbulence type="fractalNoise" baseFrequency="1.35" numOctaves="2" stitchTiles="stitch" result="grain"/>
+        <feColorMatrix type="saturate" values="0" in="grain" result="monoGrain"/>
+      </filter>
+    </defs>
+  </svg>
+
+  <!-- Minimal Studio Workbench Chrome (64px Top Bar) -->
+  <header class="studio-topbar" role="banner">
+    <div class="studio-brand">
+      <span class="brand-seal" aria-hidden="true">砚</span>
+      <div class="brand-copy">
+        <span class="brand-title">砚台 HUD 工坊</span>
+        <span class="brand-sub">作品美化 Agent · 8槽位隔离引擎</span>
+      </div>
+    </div>
+
+    <div class="studio-controls">
+      <label class="control-group" title="切换预置作品或导入未见剧本">
+        <span class="control-label">作品</span>
+        <select id="storySelect" class="studio-select" aria-label="选择故事作品">
+          <option value="changan">《朱雀坊·长安夜录》 晚唐志怪</option>
+          <option value="kowloon1987">《铜锣湾 1987·胶片物证》 港风刑侦</option>
+          <option value="arctic68">《极北 68°N·科考回波》 极地生存</option>
+        </select>
+      </label>
+
+      <div class="theme-pill-group" id="topThemePills" role="group" aria-label="主题快速切换"></div>
+
+      <div class="viewport-toggle" role="group" aria-label="视口尺寸切换">
+        <button type="button" class="vp-btn is-active" data-viewport="desktop" id="vpDesktopBtn">
+          桌面 1280px
+        </button>
+        <button type="button" class="vp-btn" data-viewport="mobile" id="vpMobileBtn">
+          手机 390×844
+        </button>
+      </div>
+
+      <button type="button" class="studio-action-btn" id="stressDrawerBtn" aria-expanded="false">
+        <span class="action-dot" aria-hidden="true"></span>
+        数据压测
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Workbench Workspace -->
+  <main class="studio-workspace">
+    <!-- Center Interactive Stage -->
+    <section class="stage-column" aria-label="互动游玩界面预览舞台">
+      <!-- Collapsible Live Data Stress Tester Drawer (Step 4) -->
+      <div class="stress-drawer" id="stressDrawer" hidden>
+        <div class="stress-header">
+          <div class="stress-title-wrap">
+            <span class="stress-badge">STEP 4 · 极端数据压测</span>
+            <span class="stress-desc">实时拖动数值或注入极限越界文本，验证进度条钳位、换行与零横向溢出</span>
+          </div>
+          <div class="stress-diag" id="overflowDiag">横向溢出: 0px · 布局完整</div>
+        </div>
+        <div class="stress-presets" id="stressPresets"></div>
+        <div class="stress-sliders" id="stressSliders"></div>
+      </div>
+
+      <!-- Stage Canvas (Centers Desktop HUD or Exact 390x844 Mobile Frame) -->
+      <div class="stage-canvas" id="stageCanvas" data-viewport="desktop">
+        <div class="hud-device-shell" id="hudDeviceShell">
+          <div class="device-notch" aria-hidden="true">
+            <span class="device-time">02:17</span>
+            <span class="device-pill"></span>
+            <span class="device-meta">390×844</span>
+          </div>
+          <!-- Container-Query Enabled Playable Game HUD Mount -->
+          <div class="hud-stage" id="hudStage" role="region" aria-label="当前主题游玩界面"></div>
+          <div class="device-homebar" aria-hidden="true"><span></span></div>
+        </div>
+      </div>
+
+      <!-- Subtle Stage Footer Strip -->
+      <footer class="stage-status-strip">
+        <div class="stage-status-left" id="stageStatusLeft">
+          当前主题：宣纸金箔·雕版书卷 · 布局：双栏立绘
+        </div>
+        <div class="stage-status-right">
+          <span class="isolation-pill" id="stageIsolationPill">8 槽位已就绪 · 零误伤隔离</span>
+          <button type="button" class="mini-ghost-btn" id="quickUndoBtn" disabled>撤回 Undo</button>
+          <button type="button" class="mini-ghost-btn" id="quickRedoBtn" disabled>重做 Redo</button>
+        </div>
+      </footer>
+    </section>
+
+    <!-- Right Inspector Panel (360px Fixed) -->
+    <aside class="inspector-column" aria-label="Agent 控制与校验面板">
+      <nav class="inspector-tabs" role="tablist">
+        <button type="button" class="tab-btn is-active" role="tab" aria-selected="true" data-tab="analyze">
+          ① 作品分析与主题
+        </button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="refine">
+          ② 多轮局部精修
+        </button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="slots">
+          ③ 8槽位校验与撤回
+        </button>
+      </nav>
+
+      <!-- TAB 1: Story Analysis, Themes, 4 Layouts & Unseen Custom JSON Import -->
+      <div class="inspector-pane is-active" id="tab-analyze" role="tabpanel">
+        <div class="insp-section">
+          <div class="insp-heading">
+            <span>作品结构解析</span>
+            <span class="insp-tag" id="storyOriginBadge">预置示范</span>
+          </div>
+          <div class="analysis-card" id="storyAnalysisCard"></div>
+        </div>
+
+        <div class="insp-section">
+          <div class="insp-heading">
+            <span>主题方向方案（非换色 · 全材质与结构切换）</span>
+          </div>
+          <div class="theme-cards" id="inspectorThemeCards"></div>
+        </div>
+
+        <div class="insp-section">
+          <div class="insp-heading">
+            <span>舞台布局骨架（Step 5）</span>
+          </div>
+          <div class="layout-grid" id="layoutModeGrid"></div>
+        </div>
+
+        <div class="insp-section">
+          <div class="insp-heading">
+            <span>导入任意未见剧本 JSON（Step 9）</span>
+          </div>
+          <div class="json-import-box">
+            <div class="json-import-actions">
+              <button type="button" class="btn-secondary-sm" id="loadVictorianBtn">
+                载入未见剧本：维多利亚植物学谋杀案
+              </button>
+              <label class="btn-file-sm">
+                上传 .json
+                <input type="file" id="jsonFileInput" accept=".json,application/json" hidden />
+              </label>
+            </div>
+            <textarea
+              id="customJsonInput"
+              class="json-textarea"
+              rows="5"
+              placeholder='粘贴任意剧本 JSON（包含 title / character / stats / dialogue / choices 等字段）...'
+              spellcheck="false"
+            ></textarea>
+            <div class="json-submit-row">
+              <span class="json-error" id="jsonImportError"></span>
+              <button type="button" class="btn-primary-sm" id="parseCustomJsonBtn">
+                解析并合成专属界面
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: Multi-Turn Surgical Local Patching (Step 6) -->
+      <div class="inspector-pane" id="tab-refine" role="tabpanel" hidden>
+        <div class="refine-wrap">
+          <div class="quick-prompts-block">
+            <div class="insp-heading">
+              <span>一键局部精修指令（仅改目标槽位）</span>
+            </div>
+            <div class="prompt-chips" id="quickPromptChips"></div>
+          </div>
+
+          <div class="chat-log" id="refineChatLog" aria-live="polite"></div>
+
+          <form class="chat-composer" id="refineForm">
+            <textarea
+              id="refineInput"
+              class="chat-input"
+              rows="2"
+              placeholder="输入局部修改，如：把对白框改成暗底描金并放大字号、立绘改拍立得并放大到112%、选项改双列圆角..."
+            ></textarea>
+            <div class="chat-composer-bar">
+              <label class="llm-toggle-inline">
+                <input type="checkbox" id="useLlmMode" />
+                <span>使用自有 LLM API（可选）</span>
+              </label>
+              <button type="submit" class="btn-primary-sm" id="refineSubmitBtn">执行局部 Patch</button>
+            </div>
+          </form>
+
+          <details class="llm-config-drawer" id="llmConfigDrawer">
+            <summary>配置 OpenAI 兼容 API（仅在本地浏览器直连）</summary>
+            <div class="llm-fields">
+              <input type="url" id="llmEndpoint" class="llm-input" value="https://api.openai.com/v1/chat/completions" placeholder="API Endpoint URL" />
+              <input type="text" id="llmModel" class="llm-input" value="gpt-4o-mini" placeholder="Model 名，如 gpt-4o-mini / deepseek-chat" />
+              <input type="password" id="llmApiKey" class="llm-input" placeholder="sk-...（不会上传至任何第三方服务器）" />
+            </div>
+          </details>
+        </div>
+      </div>
+
+      <!-- TAB 3: 8-Slot Deterministic Hash Proof & Multi-Step Undo/Redo (Steps 6 & 7) -->
+      <div class="inspector-pane" id="tab-slots" role="tabpanel" hidden>
+        <div class="insp-section">
+          <div class="insp-heading">
+            <span>8 槽位确定性哈希指纹（FNV-1a）</span>
+            <span class="insp-tag" id="lastDiffSummary">基线状态</span>
+          </div>
+          <p class="insp-hint">每次局部修改前后，系统对 8 个独立槽位分别计算规范 JSON 哈希，直观证明未提及槽位 100% 零改动。</p>
+          <div class="slot-hash-list" id="slotHashList"></div>
+        </div>
+
+        <div class="insp-section">
+          <div class="insp-heading">
+            <span>多步撤回 / 重做与历史快照（Step 7）</span>
+          </div>
+          <div class="history-toolbar">
+            <button type="button" class="btn-secondary-sm" id="undoBtn" disabled>← 撤回 Undo</button>
+            <button type="button" class="btn-secondary-sm" id="redoBtn" disabled>重做 Redo →</button>
+            <button type="button" class="btn-ghost-sm" id="resetBaselineBtn">重置主题基线</button>
+          </div>
+          <div class="history-timeline" id="historyTimeline"></div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
