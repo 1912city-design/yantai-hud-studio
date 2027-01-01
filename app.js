@@ -14,6 +14,12 @@ import {
   requestLLMPatch,
   analyzeUnseenStory,
 } from './engine/patchEngine.js';
+import {
+  buildStandaloneHtml,
+  buildSillyTavernCss,
+  buildSlotConfigJson,
+  buildCommissionBrief,
+} from './engine/exportEngine.js';
 
 const QUICK_PROMPTS = [
   '把对白框改成暗底描金',
@@ -103,7 +109,29 @@ const els = {
   redoBtn: document.getElementById('redoBtn'),
   resetBaselineBtn: document.getElementById('resetBaselineBtn'),
   historyTimeline: document.getElementById('historyTimeline'),
+
+  // Export & Commission Modal
+  exportModalBtn: document.getElementById('exportModalBtn'),
+  footerExportBtn: document.getElementById('footerExportBtn'),
+  exportModal: document.getElementById('exportModal'),
+  closeExportModalBtn: document.getElementById('closeExportModalBtn'),
+  exportModalContext: document.getElementById('exportModalContext'),
+  exportHtmlFilename: document.getElementById('exportHtmlFilename'),
+  exportHtmlSize: document.getElementById('exportHtmlSize'),
+  exportHtmlPreview: document.getElementById('exportHtmlPreview'),
+  downloadHtmlBtn: document.getElementById('downloadHtmlBtn'),
+  exportCssFilename: document.getElementById('exportCssFilename'),
+  exportCssSize: document.getElementById('exportCssSize'),
+  exportCssPreview: document.getElementById('exportCssPreview'),
+  copyCssBtn: document.getElementById('copyCssBtn'),
+  downloadCssBtn: document.getElementById('downloadCssBtn'),
+  downloadSlotJsonBtn: document.getElementById('downloadSlotJsonBtn'),
+  commissionBriefPreview: document.getElementById('commissionBriefPreview'),
+  copyBriefBtn: document.getElementById('copyBriefBtn'),
+  commissionMailtoLink: document.getElementById('commissionMailtoLink'),
 };
+
+let latestExportBundle = null;
 
 function escapeHtml(str) {
   return String(str ?? '')
@@ -942,6 +970,108 @@ function importCustomJson(rawString) {
   }
 }
 
+/* ==========================================================================
+   1-Click Export & Commercial Commission Modal
+   ========================================================================== */
+
+function refreshExportModalContent() {
+  const story = getActiveStory();
+  const snap = getCurrentSnapshot();
+  const theme = THEME_CATALOG[state.activeThemeId] || THEME_CATALOG['scroll-gold'];
+
+  const htmlBundle = buildStandaloneHtml({
+    story,
+    themeId: state.activeThemeId,
+    slots: snap.slots,
+    hashes: snap.hashes,
+  });
+  const cssBundle = buildSillyTavernCss({
+    story,
+    themeId: state.activeThemeId,
+    slots: snap.slots,
+    hashes: snap.hashes,
+  });
+  const jsonBundle = buildSlotConfigJson({
+    story,
+    themeId: state.activeThemeId,
+    slots: snap.slots,
+    hashes: snap.hashes,
+  });
+  const brief = buildCommissionBrief({
+    story,
+    themeId: state.activeThemeId,
+    slots: snap.slots,
+    hashes: snap.hashes,
+  });
+
+  latestExportBundle = { htmlBundle, cssBundle, jsonBundle, brief };
+
+  els.exportModalContext.textContent = `当前导出：${story.title} · 主题「${theme.name}」· ${snap.diff.summaryText}`;
+  els.exportHtmlFilename.textContent = htmlBundle.filename;
+  els.exportHtmlSize.textContent = htmlBundle.sizeLabel;
+  els.exportHtmlPreview.textContent = htmlBundle.previewSnippet;
+
+  els.exportCssFilename.textContent = cssBundle.filename;
+  els.exportCssSize.textContent = cssBundle.sizeLabel;
+  els.exportCssPreview.textContent = cssBundle.content;
+
+  els.commissionBriefPreview.textContent = brief.text;
+  els.commissionMailtoLink.href = brief.mailtoUrl;
+}
+
+function openExportModal() {
+  refreshExportModalContent();
+  els.exportModal.hidden = false;
+}
+
+function closeExportModal() {
+  els.exportModal.hidden = true;
+}
+
+function downloadTextFile(filename, content, mimeType) {
+  const blob = new Blob([content], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+async function copyTextWithFeedback(text, btnEl, copiedLabel) {
+  const origLabel = btnEl.dataset.origLabel || btnEl.textContent;
+  btnEl.dataset.origLabel = origLabel;
+  let copied = false;
+  try {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      await navigator.clipboard.writeText(text);
+      copied = true;
+    }
+  } catch (_) {
+    copied = false;
+  }
+  if (!copied) {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      copied = document.execCommand('copy');
+      ta.remove();
+    } catch (_) {
+      copied = false;
+    }
+  }
+  btnEl.textContent = copied ? copiedLabel : '请手动全选复制';
+  setTimeout(() => {
+    btnEl.textContent = origLabel;
+  }, 1800);
+}
+
 function bindEvents() {
   // Story select
   els.storySelect.addEventListener('change', (e) => {
@@ -1089,6 +1219,56 @@ function bindEvents() {
       state.activeThemeId = getCurrentSnapshot().themeId;
       renderAll();
     }
+  });
+
+  // 1-Click Export & Commercial Commission Modal
+  els.exportModalBtn.addEventListener('click', openExportModal);
+  els.footerExportBtn.addEventListener('click', openExportModal);
+  els.closeExportModalBtn.addEventListener('click', closeExportModal);
+  els.exportModal.addEventListener('click', (e) => {
+    if (e.target === els.exportModal) closeExportModal();
+  });
+  if (typeof document.addEventListener === 'function') {
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !els.exportModal.hidden) closeExportModal();
+    });
+  }
+
+  els.downloadHtmlBtn.addEventListener('click', () => {
+    if (!latestExportBundle) refreshExportModalContent();
+    downloadTextFile(
+      latestExportBundle.htmlBundle.filename,
+      latestExportBundle.htmlBundle.content,
+      'text/html;charset=utf-8'
+    );
+  });
+
+  els.copyCssBtn.addEventListener('click', () => {
+    if (!latestExportBundle) refreshExportModalContent();
+    copyTextWithFeedback(latestExportBundle.cssBundle.content, els.copyCssBtn, '✓ 已复制 CSS');
+  });
+
+  els.downloadCssBtn.addEventListener('click', () => {
+    if (!latestExportBundle) refreshExportModalContent();
+    downloadTextFile(
+      latestExportBundle.cssBundle.filename,
+      latestExportBundle.cssBundle.content,
+      'text/css;charset=utf-8'
+    );
+  });
+
+  els.downloadSlotJsonBtn.addEventListener('click', () => {
+    if (!latestExportBundle) refreshExportModalContent();
+    downloadTextFile(
+      latestExportBundle.jsonBundle.filename,
+      latestExportBundle.jsonBundle.content,
+      'application/json;charset=utf-8'
+    );
+  });
+
+  els.copyBriefBtn.addEventListener('click', () => {
+    if (!latestExportBundle) refreshExportModalContent();
+    copyTextWithFeedback(latestExportBundle.brief.text, els.copyBriefBtn, '✓ 已复制 Brief');
   });
 }
 

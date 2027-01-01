@@ -60,6 +60,10 @@
         <span class="action-dot" aria-hidden="true"></span>
         数据压测
       </button>
+
+      <button type="button" class="studio-export-btn" id="exportModalBtn" aria-haspopup="dialog">
+        导出主题包
+      </button>
     </div>
   </header>
 
@@ -103,6 +107,7 @@
           <span class="isolation-pill" id="stageIsolationPill">8 槽位已就绪 · 零误伤隔离</span>
           <button type="button" class="mini-ghost-btn" id="quickUndoBtn" disabled>撤回 Undo</button>
           <button type="button" class="mini-ghost-btn" id="quickRedoBtn" disabled>重做 Redo</button>
+          <button type="button" class="mini-accent-btn" id="footerExportBtn">导出 / 商业定制</button>
         </div>
       </footer>
     </section>
@@ -240,6 +245,105 @@
       </div>
     </aside>
   </main>
+
+  <!-- 1-Click Export & Commercial Commission Modal (Zero popup on load) -->
+  <div class="export-modal-backdrop" id="exportModal" role="dialog" aria-modal="true" aria-labelledby="exportModalTitle" hidden>
+    <div class="export-modal-dialog">
+      <header class="export-modal-header">
+        <div class="export-modal-head-copy">
+          <h2 id="exportModalTitle" class="export-modal-title">导出当前主题包与独立可玩文件</h2>
+          <p class="export-modal-sub" id="exportModalContext">已同步当前作品、物理材质主题与全部 8 槽位局部精修结果</p>
+        </div>
+        <button type="button" class="export-modal-close" id="closeExportModalBtn" aria-label="关闭导出窗口">×</button>
+      </header>
+
+      <div class="export-modal-body">
+        <!-- Left Column: 2 Working Exports -->
+        <div class="export-primary-col">
+          <!-- Export 1: Standalone Playable HTML5 Single File -->
+          <section class="export-card">
+            <div class="export-card-head">
+              <div>
+                <div class="export-card-title">1. 独立可玩 HTML 单文件（零依赖离线运行）</div>
+                <div class="export-card-meta">
+                  <span id="exportHtmlFilename">yantai-hud-changan-scroll-gold.html</span>
+                  <span class="export-size-pill" id="exportHtmlSize">0 KB</span>
+                </div>
+              </div>
+              <button type="button" class="btn-primary-sm" id="downloadHtmlBtn">下载独立 HTML</button>
+            </div>
+            <p class="export-card-desc">完整打包当前剧本（含未见导入 / SillyTavern V2 角色卡）、当前主题、8 槽位局部修改、内联 SVG 兜底原画与分支交互引擎。</p>
+            <pre class="export-code-preview" id="exportHtmlPreview"></pre>
+          </section>
+
+          <!-- Export 2: SillyTavern Custom CSS + 8-Slot JSON -->
+          <section class="export-card">
+            <div class="export-card-head">
+              <div>
+                <div class="export-card-title">2. SillyTavern / 酒馆美化 CSS 主题包</div>
+                <div class="export-card-meta">
+                  <span id="exportCssFilename">yantai-sillytavern-scroll-gold.css</span>
+                  <span class="export-size-pill" id="exportCssSize">0 KB</span>
+                </div>
+              </div>
+              <div class="export-card-actions">
+                <button type="button" class="btn-primary-sm" id="copyCssBtn">复制 CSS</button>
+                <button type="button" class="btn-secondary-sm" id="downloadCssBtn">下载 .css</button>
+                <button type="button" class="btn-secondary-sm" id="downloadSlotJsonBtn">下载 8槽位 JSON</button>
+              </div>
+            </div>
+            <p class="export-card-desc">映射当前字号、行距、强调色、对白框材质与立绘滤镜至 SillyTavern <code>#chat / .mes / .mes_block / .mes_text</code>，可直接粘贴至 Custom CSS。</p>
+            <pre class="export-code-preview" id="exportCssPreview"></pre>
+          </section>
+        </div>
+
+        <!-- Right Column: Tasteful Commercial Tiers & Pre-Filled Brief -->
+        <aside class="export-commercial-col" aria-label="商业定制与完整主题包">
+          <div class="export-section-kicker">商业定制与完整主题包</div>
+
+          <div class="tier-list">
+            <div class="tier-card">
+              <div class="tier-head">
+                <span class="tier-name">在线基础版</span>
+                <span class="tier-price">免费</span>
+              </div>
+              <p class="tier-desc">4 套物理材质主题实时精修、8 槽位哈希隔离校验 + 基础 CSS / 独立 HTML 导出。</p>
+            </div>
+
+            <div class="tier-card is-highlight">
+              <div class="tier-head">
+                <span class="tier-name">创作者高精主题源码包</span>
+                <span class="tier-price">¥59 / 份</span>
+              </div>
+              <p class="tier-desc">含 4 套非 AI 线条味完整工程源码、无水印原画规范适配包与 SillyTavern 深度美化部署指南。</p>
+            </div>
+
+            <div class="tier-card">
+              <div class="tier-head">
+                <span class="tier-name">专属世界观定制 / 商业 Agent 集成</span>
+                <span class="tier-price">¥499 起 / 项目制</span>
+              </div>
+              <p class="tier-desc">按你的作品 JSON 与美术参考定制专属交互 HUD，或将 8 槽位隔离引擎接入私有 Agent 工作流（支持支付宝 / 微信 / PayPal）。</p>
+            </div>
+          </div>
+
+          <div class="brief-box">
+            <div class="brief-box-head">
+              <span>已自动预填当前主题与作品咨询 Brief</span>
+              <span class="brief-email-tag">1912city@proton.me</span>
+            </div>
+            <pre class="brief-preview" id="commissionBriefPreview"></pre>
+            <div class="brief-actions">
+              <button type="button" class="btn-secondary-sm" id="copyBriefBtn">一键复制 Brief</button>
+              <a class="btn-primary-sm brief-mailto-link" id="commissionMailtoLink" href="mailto:1912city@proton.me">
+                发邮件咨询 · 1912city@proton.me
+              </a>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </div>
 
   <script type="module" src="app.js"></script>
 </body>
